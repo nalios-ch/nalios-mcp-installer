@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'">
+  <title>Nalios MCP Installer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="sandbox-banner" class="sandbox-banner hidden"></div>
+  <div class="layout">
+    <aside class="sidebar">
+      <img class="logo" src="../assets/logo-wordmark-white.png" alt="Nalios">
+      <div class="sidebar-title">Installation du<br>MCP Odoo</div>
+      <ol class="steps" id="steps">
+        <li data-step="1"><span class="num">1</span><span>Outil IA</span></li>
+        <li data-step="2"><span class="num">2</span><span>Connexion Odoo</span></li>
+        <li data-step="3"><span class="num">3</span><span>Installation</span></li>
+        <li data-step="4"><span class="num">4</span><span>Terminé</span></li>
+      </ol>
+      <div class="sidebar-foot">
+        <div>Vos experts Odoo</div>
+        <div class="muted" id="app-version"></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- ÉTAPE 1 -->
+      <section class="screen" data-screen="1">
+        <h1>Quel outil IA connecter à Odoo&nbsp;?</h1>
+        <p class="lead">Choisissez un ou plusieurs outils. L'application installe ce qu'il faut et ajoute Odoo à leur configuration, sans toucher au reste.</p>
+        <div class="cards" id="target-cards"></div>
+        <div class="note">ChatGPT n'est pas proposé : il ne peut utiliser que des serveurs hébergés en ligne, pas un serveur installé sur ce poste.</div>
+
+        <div class="row2">
+          <div class="field">
+            <label for="server-name">Nom de la connexion</label>
+            <input id="server-name" value="odoo" spellcheck="false">
+            <div class="hint" id="name-hint"></div>
+          </div>
+          <div class="field">
+            <label>Droits donnés à l'IA</label>
+            <div class="segmented" id="mode">
+              <button type="button" data-value="true" class="active">Lecture et écriture</button>
+              <button type="button" data-value="read">Lecture seule</button>
+            </div>
+            <div class="hint">Toujours limités aux droits de l'utilisateur Odoo.</div>
+          </div>
+        </div>
+        <div class="actions"><span></span><button class="btn primary" id="to-2" disabled>Continuer</button></div>
+      </section>
+
+      <!-- ÉTAPE 2 -->
+      <section class="screen hidden" data-screen="2">
+        <h1>Connexion à la base Odoo</h1>
+        <p class="lead">Saisissez l'adresse d'Odoo : la version et le nom de la base sont détectés automatiquement.</p>
+
+        <div class="field">
+          <label for="url">Adresse Odoo</label>
+          <div class="inline">
+            <input id="url" placeholder="https://client.odoo.com" spellcheck="false">
+            <button class="btn" id="analyze">Analyser</button>
+          </div>
+          <div class="status" id="analyze-status"></div>
+        </div>
+
+        <div class="row2">
+          <div class="field">
+            <label for="db">Base de données</label>
+            <select id="db" class="hidden"></select>
+            <input id="db-input" placeholder="client-main-12345678" spellcheck="false">
+            <div class="hint">Nom <strong>technique</strong>. Sur Odoo.sh, ce n'est pas le sous-domaine.</div>
+          </div>
+          <div class="field">
+            <label for="version">Version d'Odoo</label>
+            <select id="version">
+              <option value="">— choisir —</option>
+              <option value="19">19</option>
+              <option value="18">18</option>
+              <option value="17">17</option>
+              <option value="16">16</option>
+            </select>
+            <div class="hint" id="version-hint">En V18, le mode XML-RPC est ajouté automatiquement.</div>
+          </div>
+        </div>
+
+        <div class="row2">
+          <div class="field">
+            <label for="login">Utilisateur (login Odoo)</label>
+            <input id="login" placeholder="prenom.nom@client.com" spellcheck="false" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="apikey">Clé API</label>
+            <div class="inline">
+              <input id="apikey" type="password" spellcheck="false" autocomplete="off">
+              <button class="btn ghost" id="toggle-key" type="button">Afficher</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="inline gap">
+          <button class="btn" id="test">Tester la connexion</button>
+          <div class="status" id="test-status"></div>
+        </div>
+
+        <label class="check"><input type="checkbox" id="consent"> Le client a donné son accord pour connecter un outil IA à cette base.</label>
+
+        <div class="actions">
+          <button class="btn ghost" data-back="1">Retour</button>
+          <button class="btn primary" id="to-3" disabled>Continuer</button>
+        </div>
+      </section>
+
+      <!-- ÉTAPE 3 -->
+      <section class="screen hidden" data-screen="3">
+        <h1>Installation</h1>
+        <p class="lead" id="install-summary"></p>
+        <ul class="progress" id="progress"></ul>
+        <div class="alert error hidden" id="install-error"></div>
+        <details class="log" id="log-box">
+          <summary>Journal détaillé</summary>
+          <pre id="log"></pre>
+        </details>
+        <div class="actions">
+          <button class="btn ghost" data-back="2" id="back-2">Retour</button>
+          <div class="inline gap">
+            <button class="btn ghost hidden" id="copy-diag">Copier le diagnostic</button>
+            <button class="btn primary" id="install">Lancer l'installation</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ÉTAPE 4 -->
+      <section class="screen hidden" data-screen="4">
+        <h1>C'est prêt&nbsp;!</h1>
+        <p class="lead" id="done-lead"></p>
+        <div id="done-targets"></div>
+        <div class="card-plain">
+          <h3>Premier test</h3>
+          <p>Posez cette question dans l'outil IA. Il doit répondre avec votre nom et votre société.</p>
+          <div class="inline">
+            <code class="prompt" id="test-prompt"></code>
+            <button class="btn ghost" id="copy-prompt">Copier</button>
+          </div>
+        </div>
+        <details class="log">
+          <summary>Outils Odoo disponibles (<span id="tools-count">0</span>)</summary>
+          <div class="chips" id="tools"></div>
+        </details>
+        <div class="actions">
+          <button class="btn ghost" id="copy-diag-2">Copier le diagnostic</button>
+          <button class="btn" id="restart">Configurer une autre base</button>
+        </div>
+      </section>
+    </main>
+
+    <aside class="tips" id="tips"></aside>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

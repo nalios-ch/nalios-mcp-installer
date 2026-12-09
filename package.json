@@ -1,0 +1,53 @@
+{
+  "name": "nalios-mcp-installer",
+  "productName": "Nalios MCP Installer",
+  "version": "0.1.0",
+  "description": "Installe et configure le serveur MCP Odoo pour Claude Desktop, Claude Code et Gemini CLI.",
+  "main": "main.js",
+  "author": "Nalios",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "start:test": "node scripts/start-sandbox.js",
+    "test": "node test/run-tests.js",
+    "dist:win": "electron-builder --win portable",
+    "dist:mac": "electron-builder --mac dmg"
+  },
+  "devDependencies": {
+    "electron": "45.3.4",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "com.nalios.mcp-installer",
+    "productName": "Nalios MCP Installer",
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "renderer/**",
+      "assets/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "assets/icon.png"
+    },
+    "portable": {
+      "artifactName": "Nalios-MCP-Installer-Windows.exe"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "assets/icon.png",
+      "category": "public.app-category.utilities",
+      "identity": null
+    },
+    "dmg": {
+      "artifactName": "Nalios-MCP-Installer-Mac-${arch}.${ext}"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nalios-ch/nalios-mcp-installer.git"
+  }
+}
