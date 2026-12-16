@@ -138,3 +138,8 @@ input:focus, select:focus { border-color: var(--teal); }
 .card .existing { font-size: 11.5px; color: var(--grey); margin-top: 8px; line-height: 1.4; }
 .hint.warn { color: var(--amber); }
 .hint.err { color: var(--red); }
+.card.disabled { opacity: .6; cursor: default; }
+.card.disabled .tick { visibility: hidden; }
+.existing.warn { color: var(--amber); }
+.inline-check { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--navy); font-weight: 500; cursor: pointer; }
+.inline-check input { width: auto; accent-color: var(--teal); }

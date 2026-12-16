@@ -16,6 +16,7 @@ const state = {
   analyzed: null,
   tested: false,
   installing: false,
+  importStrays: true,
   result: null,
   steps: {},
   log: [],
@@ -85,12 +86,29 @@ function renderTargets() {
     if (det.installed) badge = `<span class="badge ok">Détecté${det.variant ? ' · ' + esc(det.variant) : ''}</span>`;
     else if (id === 'gemini-cli') badge = '<span class="badge warn">Sera installé</span>';
     else badge = '<span class="badge no">Non détecté</span>';
+    // Claude Desktop absent : on n'écrit rien (sinon on créerait un fichier qu'aucun Claude ne lit)
+    const blocked = id === 'claude-desktop' && !det.installed && state.env.platform === 'win32';
+    if (blocked) state.targets.delete(id);
     const card = document.createElement('div');
-    card.className = 'card' + (state.targets.has(id) ? ' selected' : '');
+    card.className = 'card' + (state.targets.has(id) ? ' selected' : '') + (blocked ? ' disabled' : '');
     const existing = (det.servers || []).length
       ? `<div class="existing">Connexions existantes : ${det.servers.map(esc).join(', ')}</div>` : '';
-    card.innerHTML = `<div class="tick">✓</div><div class="name">${info.name}</div><div class="desc">${info.desc}</div>${badge}${existing}`;
+    const blockedMsg = blocked ? '<div class="existing warn">Installez Claude Desktop, lancez-le une fois, puis rouvrez cette application.</div>' : '';
+    // Fichiers de config que Claude ne lit pas (ancienne installation Store / classique)
+    const strays = (det.strays || []).filter((s) => s.servers.length);
+    const lost = [...new Set(strays.flatMap((s) => s.servers))].filter((n) => !(det.servers || []).includes(n));
+    const strayMsg = lost.length
+      ? `<div class="existing warn">⚠ Un ancien fichier de config, ignoré par Claude, contient : ${lost.map(esc).join(', ')}.
+         <label class="inline-check"><input type="checkbox" data-import ${state.importStrays ? 'checked' : ''}> Les récupérer</label></div>` : '';
+    card.innerHTML = `<div class="tick">✓</div><div class="name">${info.name}</div><div class="desc">${info.desc}</div>${badge}${existing}${strayMsg}${blockedMsg}`;
+    const imp = card.querySelector('[data-import]');
+    if (imp) {
+      imp.addEventListener('click', (e) => e.stopPropagation());
+      imp.addEventListener('change', () => { state.importStrays = imp.checked; });
+      imp.closest('label').addEventListener('click', (e) => e.stopPropagation());
+    }
     card.addEventListener('click', () => {
+      if (blocked) return;
       if (state.targets.has(id)) state.targets.delete(id); else state.targets.add(id);
       renderTargets();
     });
@@ -241,6 +259,7 @@ function payload() {
   return {
     targets: [...state.targets],
     serverName: $('server-name').value.trim(),
+    importStrays: state.importStrays,
     mode: state.mode,
     url: $('url').value.trim(),
     db: currentDb(),
@@ -354,6 +373,7 @@ function showDone(res) {
     div.className = 'card-plain ' + (t.ok ? 'ok' : 'err');
     div.innerHTML = `<h3>${TARGET_INFO[id].name}</h3>
       <p>${esc(t.ok ? t.nextSteps : t.error)}</p>
+      ${t.imported && t.imported.length ? `<p>Connexions récupérées depuis l'ancien fichier : ${t.imported.map(esc).join(', ')}.</p>` : ''}
       ${t.file ? `<div class="path">${esc(t.file)}${t.backup ? '<br>Ancienne version sauvegardée : ' + esc(t.backup) : ''}</div>` : ''}
       ${t.file ? '<button class="btn ghost" data-show>Afficher le fichier</button>' : ''}`;
     const b = div.querySelector('[data-show]');
@@ -399,6 +419,7 @@ function diagnostic() {
     `Paramètres : ${JSON.stringify(p)}`,
     `Odoo détecté : ${state.analyzed ? `${state.analyzed.serie} ${state.analyzed.edition}` : 'non'}`,
     'Outils détectés : ' + Object.values(state.env.targets).map((t) => `${t.label}=${t.installed ? 'oui' : 'non'}${t.variant ? ` (${t.variant})` : ''}`).join(', '),
+    ...Object.values(state.env.targets).map((t) => `${t.label} : ${t.configPath}${(t.strays || []).length ? ` | fichiers ignorés : ${t.strays.map((s) => `${s.file} [${s.servers.join(', ')}]`).join(' ; ')}` : ''}`),
     '--- Étapes ---',
     ...Object.entries(state.steps).map(([id, s]) => `${id}: ${s.status}${s.detail ? ' — ' + s.detail : ''}`),
     '--- Journal (fin) ---',

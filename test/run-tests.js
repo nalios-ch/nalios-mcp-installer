@@ -60,20 +60,74 @@ test('upsert refuse un JSON avec commentaires sans le modifier', () => {
   assert.strictEqual(fs.readFileSync(f, 'utf8'), original);
 });
 
-test('Claude Desktop Store : Claude-Data prioritaire sur LocalCache', () => {
+// ---- Claude Desktop : choix du fichier selon l'installation REELLE (Store / classique) ----
+if (process.platform === 'win32') {
   const home = path.join(sb, 'home');
-  const legacy = path.join(home, 'AppData', 'Local', 'Packages', 'Claude_pzs8sxrjxfjjc', 'LocalCache', 'Roaming', 'Claude');
-  fs.mkdirSync(legacy, { recursive: true });
-  let t = detectAll()['claude-desktop'];
-  if (process.platform === 'win32') assert.ok(t.configPath.startsWith(legacy), t.configPath);
-  const modern = path.join(home, 'AppData', 'Local', 'Claude-Data', 'claude_pzs8sxrjxfjjc');
-  fs.mkdirSync(modern, { recursive: true });
-  t = detectAll()['claude-desktop'];
-  if (process.platform === 'win32') {
-    assert.ok(t.configPath.startsWith(modern), t.configPath);
-    assert.strictEqual(t.variant, 'Microsoft Store');
-  }
-});
+  const P = {
+    storeNew: path.join(home, 'AppData', 'Local', 'Claude-Data', 'claude_pzs8sxrjxfjjc', 'claude_desktop_config.json'),
+    storeOld: path.join(home, 'AppData', 'Local', 'Packages', 'Claude_pzs8sxrjxfjjc', 'LocalCache', 'Roaming', 'Claude', 'claude_desktop_config.json'),
+    classic: path.join(home, 'AppData', 'Roaming', 'Claude', 'claude_desktop_config.json'),
+  };
+  const STORE = { pfn: 'Claude_pzs8sxrjxfjjc', version: '19.28495.1.0' };
+  const install = (o) => { process.env.NALIOS_MCP_CLAUDE_INSTALL = JSON.stringify({ store: null, classic: null, running: [], ...o }); };
+  const reset = () => { fs.rmSync(path.join(home, 'AppData'), { recursive: true, force: true }); };
+  const put = (f, servers) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ mcpServers: servers })); };
+  const desk = () => detectAll()['claude-desktop'];
+  const server = { command: 'uvx', args: ['x'], env: {} };
+
+  test('Store recent, jamais lance (pas de dossier Claude-Data) : ecrit quand meme dans Claude-Data', () => {
+    reset(); install({ store: STORE });
+    fs.mkdirSync(path.dirname(P.classic), { recursive: true }); // reste d'une ancienne version classique
+    assert.strictEqual(desk().configPath, P.storeNew);
+    writeTarget('claude-desktop', 'odoo', server);
+    assert.ok(fs.existsSync(P.storeNew) && !fs.existsSync(P.classic));
+  });
+
+  test('Store recent + ancien fichier classique : signale et recupere ses connexions sans y toucher', () => {
+    reset(); install({ store: STORE });
+    put(P.classic, { ancienne: { command: 'a' }, odoo: { command: 'vieux' } });
+    put(P.storeNew, { existante: { command: 'e' } });
+    const t = desk();
+    assert.strictEqual(t.strays.length, 1);
+    assert.deepStrictEqual(t.strays[0].servers, ['ancienne', 'odoo']);
+    const before = fs.readFileSync(P.classic, 'utf8');
+    const r = writeTarget('claude-desktop', 'odoo', server, { importStrays: true });
+    assert.deepStrictEqual(r.imported, ['ancienne']); // "odoo" n'est pas ecrase par l'ancien
+    const data = readJson(P.storeNew).data.mcpServers;
+    assert.deepStrictEqual(Object.keys(data).sort(), ['ancienne', 'existante', 'odoo']);
+    assert.strictEqual(data.odoo.command, 'uvx');
+    assert.strictEqual(fs.readFileSync(P.classic, 'utf8'), before, 'ancien fichier intact');
+  });
+
+  test('Installeur classique + vieux dossier Claude-Data : ecrit dans le classique', () => {
+    reset(); install({ classic: 'C:\\x\\AnthropicClaude\\claude.exe' });
+    put(P.storeNew, {});
+    assert.strictEqual(desk().configPath, P.classic);
+    assert.strictEqual(desk().variant, 'installeur classique');
+  });
+
+  test('Store ancienne version (< 18) : LocalCache', () => {
+    reset(); install({ store: { ...STORE, version: '0.9.2.0' } });
+    assert.strictEqual(desk().configPath, P.storeOld);
+  });
+
+  test('Les deux installes : celui qui tourne gagne, Claude Code ne compte pas', () => {
+    reset();
+    install({ store: STORE, classic: 'C:\\x\\AnthropicClaude\\claude.exe', running: ['C:\\Users\\u\\AppData\\Local\\AnthropicClaude\\app-1.0\\claude.exe'] });
+    assert.strictEqual(desk().configPath, P.classic);
+    install({ store: STORE, classic: 'C:\\x\\AnthropicClaude\\claude.exe', running: ['C:\\Users\\u\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\claude-code\\2.1\\claude.exe'] });
+    assert.strictEqual(desk().configPath, P.storeNew);
+  });
+
+  test('Claude Desktop absent : refuse d\'ecrire, aucun fichier cree', () => {
+    reset(); install({});
+    assert.strictEqual(desk().installed, false);
+    assert.throws(() => writeTarget('claude-desktop', 'odoo', server), /pas installé/);
+    assert.ok(!Object.values(P).some((f) => fs.existsSync(f)));
+  });
+
+  delete process.env.NALIOS_MCP_CLAUDE_INSTALL;
+}
 
 test('writeTarget : formats Claude Code (type stdio) et Gemini', () => {
   const server = { command: 'uvx', args: ['x'], env: { A: '1' } };
