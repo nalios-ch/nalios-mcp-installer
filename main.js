@@ -5,6 +5,7 @@ const { detectAll } = require('./lib/targets');
 const odoo = require('./lib/odoo');
 const { runInstall } = require('./lib/installer');
 const { configDirs } = require('./lib/paths');
+const { RELEASES_URL, checkUpdate, downloadUpdate } = require('./lib/update');
 
 // Mode test : `--sandbox <dossier>` ecrit les configs dans ce dossier au lieu du vrai profil.
 const sbIdx = process.argv.indexOf('--sandbox');
@@ -68,6 +69,7 @@ ipcMain.handle('odoo:test', async (_e, params) => {
 let installing = false;
 ipcMain.handle('install:run', async (e, payload) => {
   if (installing) return { ok: false, error: 'Installation deja en cours' };
+  if (updating) return { ok: false, error: 'Mise à jour de l\'application en cours.' };
   installing = true;
   const secret = payload.apiKey;
   const redact = (s) => (secret ? String(s).split(secret).join('********') : String(s));
@@ -84,6 +86,42 @@ ipcMain.handle('install:run', async (e, payload) => {
     installing = false;
   }
 });
+
+// Mise a jour. NALIOS_MCP_FAKE_VERSION simule une version plus ancienne (dev).
+let update = null;
+let updating = false;
+ipcMain.handle('update:check', async () => {
+  update = await checkUpdate(fetchFn, {
+    current: process.env.NALIOS_MCP_FAKE_VERSION || app.getVersion(),
+    platform: process.platform,
+    arch: process.arch,
+  });
+  return update && { version: update.version };
+});
+ipcMain.handle('update:download', async (e) => {
+  if (!update || updating) return { ok: false, error: 'Aucune mise à jour à télécharger.' };
+  if (installing) return { ok: false, error: 'Attendez la fin de l\'installation en cours.' };
+  updating = true;
+  try {
+    const file = await downloadUpdate(fetchFn, update, app.getPath('downloads'), (pct) => {
+      if (!e.sender.isDestroyed()) e.sender.send('update:progress', pct);
+    });
+    // Libere l'instance unique avant d'ouvrir la nouvelle version, sinon elle se refermerait aussitot
+    app.releaseSingleInstanceLock();
+    const err = await shell.openPath(file);
+    if (err) {
+      shell.showItemInFolder(file);
+      return { ok: false, error: 'Téléchargé, mais Windows ou macOS a refusé de l\'ouvrir. Ouvrez-le depuis Téléchargements.' };
+    }
+    setTimeout(() => app.quit(), 1500);
+    return { ok: true, file };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    updating = false;
+  }
+});
+ipcMain.handle('update:page', () => { shell.openExternal(RELEASES_URL); return true; });
 
 ipcMain.handle('clipboard:write', (_e, text) => { clipboard.writeText(String(text)); return true; });
 ipcMain.handle('shell:showItem', (_e, p) => { shell.showItemInFolder(String(p)); return true; });

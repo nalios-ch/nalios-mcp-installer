@@ -1,6 +1,7 @@
 'use strict';
 // Tests sans Electron : node test/run-tests.js
 const assert = require('assert');
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -13,6 +14,7 @@ const { upsertMcpServer, readJson } = require('../lib/jsonfile');
 const { buildServerEntry } = require('../lib/installer');
 const { detectAll, writeTarget } = require('../lib/targets');
 const { classifyUvFailure, findCopilotCli } = require('../lib/system');
+const { isNewer, checkUpdate, downloadUpdate } = require('../lib/update');
 
 let passed = 0;
 function test(name, fn) {
@@ -177,5 +179,52 @@ test('classification des erreurs uv (cas rencontres chez un client)', () => {
   assert.strictEqual(classifyUvFailure('pywin32 ... (os error 32)'), 'file-lock');
 });
 
-fs.rmSync(sb, { recursive: true, force: true });
-console.log(`\n${passed} tests passes${process.exitCode ? ', avec des echecs' : ''}.`);
+// ---- Mise a jour ----
+async function testAsync(name, fn) {
+  try { await fn(); passed++; console.log('  ok  ', name); }
+  catch (e) { console.error('  FAIL', name, '\n', e); process.exitCode = 1; }
+}
+
+(async () => {
+  const base = 'https://github.com/nalios-ch/nalios-mcp-installer/releases/download/v0.10.0/';
+  const content = Buffer.from('nouvelle version'.repeat(1000));
+  const sha = crypto.createHash('sha256').update(content).digest('hex');
+  const release = { tag_name: 'v0.10.0', assets: [{ name: 'Nalios-MCP-Installer-Windows.exe', browser_download_url: base + 'Nalios-MCP-Installer-Windows.exe', digest: 'sha256:' + sha, size: content.length }] };
+  const api = (r) => async () => new Response(JSON.stringify(r));
+  const win = { current: '0.9.0', platform: 'win32', arch: 'x64' };
+
+  await testAsync('Mise a jour : comparaison numerique des versions', async () => {
+    assert.ok(isNewer('v0.10.0', '0.9.0'));
+    assert.ok(!isNewer('v0.9.0', '0.9.0') && !isNewer('v0.8.9', '0.9.0') && !isNewer('nightly', '0.9.0'));
+  });
+
+  await testAsync('Mise a jour : annoncee seulement si un fichier existe pour ce systeme', async () => {
+    assert.strictEqual((await checkUpdate(api(release), win)).version, '0.10.0');
+    assert.strictEqual(await checkUpdate(api(release), { ...win, current: '0.10.0' }), null);
+    assert.strictEqual(await checkUpdate(api(release), { ...win, platform: 'darwin', arch: 'arm64' }), null); // Mac pas encore publie
+    const evil = { ...release, assets: [{ ...release.assets[0], browser_download_url: 'https://example.com/x.exe' }] };
+    assert.strictEqual(await checkUpdate(api(evil), win), null);
+  });
+
+  await testAsync('Mise a jour : sans reseau ou GitHub en erreur, aucun message', async () => {
+    assert.strictEqual(await checkUpdate(async () => { throw new Error('hors ligne'); }, win), null);
+    assert.strictEqual(await checkUpdate(async () => new Response('', { status: 403 }), win), null);
+  });
+
+  await testAsync('Mise a jour : fichier garde seulement si l\'empreinte est bonne', async () => {
+    const dir = fs.mkdtempSync(path.join(sb, 'dl-'));
+    const u = await checkUpdate(api(release), win);
+    const pcts = [];
+    const file = await downloadUpdate(async () => new Response(content), u, dir, (p) => pcts.push(p));
+    assert.strictEqual(path.basename(file), 'Nalios-MCP-Installer-0.10.0.exe');
+    assert.ok(fs.readFileSync(file).equals(content));
+    assert.strictEqual(pcts.at(-1), 100);
+    fs.rmSync(file);
+    await assert.rejects(downloadUpdate(async () => new Response('tronque'), u, dir), /incomplet ou modifié/);
+    await assert.rejects(downloadUpdate(async () => new Response(content), { ...u, sha256: null }, dir), /Empreinte/);
+    assert.deepStrictEqual(fs.readdirSync(dir), []);
+  });
+
+  fs.rmSync(sb, { recursive: true, force: true });
+  console.log(`\n${passed} tests passes${process.exitCode ? ', avec des echecs' : ''}.`);
+})();

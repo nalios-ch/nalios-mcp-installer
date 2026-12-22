@@ -449,6 +449,37 @@ async function refreshEnv() {
   state.env = await api.envInfo();
 }
 
+// ---------------- Mise à jour de l'application ----------------
+
+async function showUpdate() {
+  const u = await api.checkUpdate();
+  if (!u) return;
+  $('update-title').textContent = `Version ${u.version} disponible`;
+  $('update-text').textContent = state.env.platform === 'darwin'
+    ? "Après le téléchargement, glissez l'application dans Applications pour remplacer l'ancienne."
+    : "Elle remplacera cette fenêtre après le téléchargement. Ce qui est déjà saisi ici sera à ressaisir.";
+  $('update').classList.remove('hidden');
+}
+
+$('update-btn').addEventListener('click', async () => {
+  const btn = $('update-btn');
+  btn.disabled = true;
+  btn.textContent = 'Téléchargement…';
+  $('update-page').classList.add('hidden');
+  const r = await api.downloadUpdate();
+  if (r.ok) {
+    btn.textContent = 'Ouverture…';
+    $('update-text').textContent = 'Ouverture dans quelques secondes.';
+    return;
+  }
+  $('update-text').textContent = r.error;
+  btn.disabled = false;
+  btn.textContent = 'Réessayer';
+  $('update-page').classList.remove('hidden');
+});
+$('update-page').addEventListener('click', () => api.updatePage());
+api.onUpdateProgress((pct) => { $('update-btn').textContent = `Téléchargement ${pct} %`; });
+
 (async function init() {
   await refreshEnv();
   $('app-version').textContent = 'v' + state.env.version;
@@ -462,5 +493,6 @@ async function refreshEnv() {
   renderTargets();
   refreshStep2();
   go(1);
+  showUpdate();
   state.prereqs = await api.prereqs();
 })();

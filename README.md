@@ -37,6 +37,12 @@ Rien à installer sous Windows : double-cliquez sur le fichier, l'application s'
 
 En V18, `ODOO_RPC_TRANSPORT=xmlrpc` est ajouté automatiquement.
 
+## Mises à jour
+
+Au démarrage, l'app lit la dernière *release* GitHub. Si elle est plus récente et contient un fichier pour ce système,
+un message propose de la télécharger : le fichier est contrôlé (SHA-256), enregistré dans Téléchargements, puis ouvert.
+Sans réseau, l'app démarre normalement. Pour simuler une version plus ancienne : `NALIOS_MCP_FAKE_VERSION=0.1.0`.
+
 ## Développement
 
 ```powershell
@@ -71,4 +77,5 @@ Pour supprimer les avertissements Windows / Mac, il faudra un certificat de sign
 - `lib/system.js` : uv, Python, Gemini CLI, pré-installation, vérification du serveur (protocole MCP).
 - `lib/targets.js` : emplacements et format de config par outil.
 - `lib/installer.js` : orchestration.
+- `lib/update.js` : nouvelle version disponible, téléchargement contrôlé.
 - `renderer/` : interface.

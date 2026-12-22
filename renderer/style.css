@@ -42,6 +42,11 @@ body.has-banner .layout { height: calc(100vh - 31px); }
 .steps li.active .num { background: var(--teal); border-color: var(--teal); color: #fff; }
 .steps li.done { color: #C9D4DC; }
 .steps li.done .num { background: transparent; border-color: var(--teal); color: #5FD3D9; }
+.update { margin-top: auto; margin-bottom: 18px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); border-radius: 9px; padding: 12px; font-size: 12px; line-height: 1.45; }
+.update strong { display: block; font-size: 13px; margin-bottom: 4px; }
+.update .btn { width: 100%; margin-top: 10px; padding: 7px 10px; font-size: 12.5px; }
+.update .link { background: none; border: 0; padding: 0; margin-top: 8px; font: inherit; color: #5FD3D9; text-decoration: underline; cursor: pointer; }
+.update:not(.hidden) + .sidebar-foot { margin-top: 0; }
 .sidebar-foot { margin-top: auto; font-size: 12px; color: #5FD3D9; }
 .sidebar-foot .muted { color: #66707C; margin-top: 2px; }
 
