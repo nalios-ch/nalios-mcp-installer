@@ -19,7 +19,9 @@ jobs:
         include:
           - os: windows-latest
             target: --win portable
-          - os: macos-latest
+          # Machine Intel : les machines arm64 (macos-latest) manquent souvent chez GitHub.
+          # electron-builder y construit aussi la version Apple Silicon.
+          - os: macos-15-intel
             target: --mac dmg --x64 --arm64
     runs-on: ${{ matrix.os }}
     env:

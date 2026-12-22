@@ -225,6 +225,21 @@ async function testAsync(name, fn) {
     assert.deepStrictEqual(fs.readdirSync(dir), []);
   });
 
+  await testAsync("Mise a jour : telechargement fige, relance seul puis abandonne proprement", async () => {
+    const dir = fs.mkdtempSync(path.join(sb, "dl-"));
+    const u = await checkUpdate(api(release), win);
+    const frozen = (signal) => new Response(new ReadableStream({ start(c) { c.enqueue(content.subarray(0, 100)); signal.addEventListener("abort", () => c.error(new Error("aborted"))); } }));
+    let calls = 0;
+    const file = await downloadUpdate(async (_u, o) => (++calls < 3 ? frozen(o.signal) : new Response(content)), u, dir, () => {}, { stallMs: 50 });
+    assert.strictEqual(calls, 3);
+    assert.ok(fs.readFileSync(file).equals(content));
+    fs.rmSync(file);
+    calls = 0;
+    await assert.rejects(downloadUpdate(async (_u, o) => { calls++; return frozen(o.signal); }, u, dir, () => {}, { attempts: 2, stallMs: 50 }), /arrêté plusieurs fois/);
+    assert.strictEqual(calls, 2);
+    assert.deepStrictEqual(fs.readdirSync(dir), []);
+  });
+
   fs.rmSync(sb, { recursive: true, force: true });
   console.log(`\n${passed} tests passes${process.exitCode ? ', avec des echecs' : ''}.`);
 })();
