@@ -3,7 +3,10 @@
 Application de bureau (Windows / Mac) qui connecte un outil IA à une base Odoo via le serveur
 [`mcp-server-odoo`](https://github.com/ivnvxd/mcp-server-odoo) 0.9.0, sans ligne de commande.
 
-Outils pris en charge : **Claude Desktop** (installeur classique et Microsoft Store), **Claude Code**, **Gemini CLI**.
+Outils pris en charge : **Claude Desktop** (installeur classique et Microsoft Store), **Claude Code**, **Gemini CLI**,
+**GitHub Copilot** (VS Code et Copilot CLI, via `~/.copilot/mcp-config.json`).
+
+Microsoft 365 Copilot et ChatGPT ne sont pas pris en charge : ils n'acceptent que des serveurs MCP hébergés en ligne.
 
 ## Télécharger
 

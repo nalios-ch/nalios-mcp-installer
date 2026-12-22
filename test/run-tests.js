@@ -12,7 +12,7 @@ const { normalizeUrl, toXmlValue } = require('../lib/odoo');
 const { upsertMcpServer, readJson } = require('../lib/jsonfile');
 const { buildServerEntry } = require('../lib/installer');
 const { detectAll, writeTarget } = require('../lib/targets');
-const { classifyUvFailure } = require('../lib/system');
+const { classifyUvFailure, findCopilotCli } = require('../lib/system');
 
 let passed = 0;
 function test(name, fn) {
@@ -137,6 +137,38 @@ test('writeTarget : formats Claude Code (type stdio) et Gemini', () => {
   assert.strictEqual(cc.mcpServers.odoo.type, 'stdio');
   const gm = readJson(path.join(sb, 'home', '.gemini', 'settings.json')).data;
   assert.deepStrictEqual(gm.mcpServers.odoo, server);
+});
+
+test('GitHub Copilot : ~/.copilot/mcp-config.json, format mcpServers avec tools', () => {
+  const file = path.join(sb, 'home', '.copilot', 'mcp-config.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ mcpServers: { autre: { type: 'http', url: 'https://x' } } }));
+  const saved = process.env.COPILOT_HOME;
+  process.env.COPILOT_HOME = path.join(sb, 'ailleurs'); // ignore en mode test
+  const t = detectAll()['github-copilot'];
+  assert.strictEqual(t.configPath, file);
+  assert.deepStrictEqual(t.servers, ['autre']);
+  assert.strictEqual(t.preselect, true);
+  writeTarget('github-copilot', 'odoo', { command: 'uvx', args: ['x'], env: { A: '1' } });
+  if (saved === undefined) delete process.env.COPILOT_HOME; else process.env.COPILOT_HOME = saved;
+  const data = readJson(file).data;
+  assert.deepStrictEqual(data.mcpServers.odoo, { type: 'stdio', command: 'uvx', args: ['x'], env: { A: '1' }, tools: ['*'] });
+  assert.strictEqual(data.mcpServers.autre.url, 'https://x');
+  assert.ok(!('servers' in data));
+});
+
+test('Copilot CLI : le faux "copilot" pose par VS Code ne compte pas', () => {
+  const ext = process.platform === 'win32' ? '.exe' : '';
+  const shim = path.join(sb, 'bin', 'copilot-shim'); const real = path.join(sb, 'bin', 'vrai');
+  for (const d of [shim, real]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'copilot' + ext), ''); }
+  const savedPath = process.env.PATH;
+  process.env.PATH = shim;
+  const onlyShim = findCopilotCli();
+  process.env.PATH = [shim, real].join(path.delimiter);
+  const both = findCopilotCli();
+  process.env.PATH = savedPath;
+  assert.ok(!onlyShim || !onlyShim.startsWith(sb), String(onlyShim));
+  assert.strictEqual(both, path.join(real, 'copilot' + ext));
 });
 
 test('classification des erreurs uv (cas rencontres chez un client)', () => {

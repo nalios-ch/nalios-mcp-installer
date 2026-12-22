@@ -51,7 +51,7 @@ h1 { color: var(--navy); font-size: 23px; font-weight: 600; margin: 0 0 6px; }
 h3 { color: var(--navy); font-size: 15px; font-weight: 600; margin: 0 0 6px; }
 .lead { margin: 0 0 24px; line-height: 1.55; }
 
-.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 12px; }
+.cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 12px; }
 .card { border: 1.5px solid var(--line); border-radius: 10px; padding: 16px; cursor: pointer; transition: border-color .15s, background .15s; position: relative; user-select: none; }
 .card:hover { border-color: #A9D9DC; }
 .card.selected { border-color: var(--teal); background: var(--teal-soft); }

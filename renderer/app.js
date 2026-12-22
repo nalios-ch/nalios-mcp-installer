@@ -6,6 +6,7 @@ const TARGET_INFO = {
   'claude-desktop': { name: 'Claude Desktop', desc: "L'application Claude sur Windows ou Mac." },
   'claude-code': { name: 'Claude Code', desc: 'Claude en ligne de commande, pour les profils techniques.' },
   'gemini-cli': { name: 'Gemini CLI', desc: 'Gemini (Google) dans le terminal. Installé automatiquement si absent.' },
+  'github-copilot': { name: 'GitHub Copilot', desc: 'Copilot dans VS Code ou dans le terminal, pour les développeurs. Compte GitHub Copilot requis.' },
 };
 
 const state = {
@@ -27,7 +28,7 @@ const state = {
 const TIPS = {
   1: `
     <h2>Conseils</h2>
-    <div class="tip"><strong>Quel outil choisir ?</strong><br>Claude Desktop pour la plupart des utilisateurs. Gemini CLI et Claude Code s'utilisent dans un terminal : plutôt pour les profils techniques.</div>
+    <div class="tip"><strong>Quel outil choisir ?</strong><br>Claude Desktop pour la plupart des utilisateurs. Gemini CLI et Claude Code s'utilisent dans un terminal, GitHub Copilot surtout dans VS Code : plutôt pour les profils techniques.</div>
     <div class="tip"><strong>Lecture seule</strong><br>Idéal pour l'analyse et le reporting : l'IA peut chercher et lire, mais jamais créer, modifier ou supprimer.</div>
     <div class="tip"><strong>Rien n'est installé dans Odoo.</strong> La connexion passe par l'API standard d'Odoo, avec les droits de l'utilisateur. Tout ce que fait l'IA est tracé à son nom.</div>`,
   2: `
@@ -42,7 +43,7 @@ const TIPS = {
     </div>
     <div class="tip"><strong>Connexion Microsoft / Google (SSO) ?</strong><br>Sans mot de passe Odoo, l'utilisateur ne peut pas créer sa clé lui-même : demandez à Nalios.</div>
     <div class="tip"><strong>Nom de la base</strong><br>C'est le nom technique, détecté automatiquement quand Odoo l'autorise. Sur Odoo.sh il ressemble à <code>projet-main-12345678</code>.</div>
-    <div class="tip warn"><strong>Confidentialité</strong><br>Les données lues par l'IA passent par les serveurs d'Anthropic (Claude) ou de Google (Gemini). À valider avec le client pour les données sensibles.</div>`,
+    <div class="tip warn"><strong>Confidentialité</strong><br>Les données lues par l'IA passent par les serveurs d'Anthropic (Claude), de Google (Gemini) ou de GitHub (Copilot). À valider avec le client pour les données sensibles.</div>`,
   3: `
     <h2>Pendant l'installation</h2>
     <div class="tip">Comptez <strong>2 à 10 minutes</strong> selon le réseau. Rien n'est demandé, sauf une éventuelle validation Windows si Node.js ou Python doivent être installés.</div>
@@ -253,6 +254,7 @@ const STEP_LABELS = {
   'config-claude-desktop': 'Configuration de Claude Desktop',
   'config-claude-code': 'Configuration de Claude Code',
   'config-gemini-cli': 'Configuration de Gemini CLI',
+  'config-github-copilot': 'Configuration de GitHub Copilot',
 };
 
 function payload() {
@@ -456,7 +458,7 @@ async function refreshEnv() {
     document.body.classList.add('has-banner');
   }
   // Présélection : les outils déjà installés
-  for (const [id, t] of Object.entries(state.env.targets)) if (t.installed) state.targets.add(id);
+  for (const [id, t] of Object.entries(state.env.targets)) if (t.installed && t.preselect !== false) state.targets.add(id);
   renderTargets();
   refreshStep2();
   go(1);
