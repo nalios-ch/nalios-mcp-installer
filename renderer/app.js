@@ -46,6 +46,7 @@ const TIPS = {
     <div class="tip warn"><strong>Confidentialité</strong><br>Les données lues par l'IA passent par les serveurs d'Anthropic (Claude), de Google (Gemini) ou de GitHub (Copilot). À valider avec le client pour les données sensibles.</div>`,
   3: `
     <h2>Pendant l'installation</h2>
+    <div class="tip warn"><strong>Claude Desktop doit être fermé</strong><br>Quittez-le complètement avant de lancer l'installation : clic droit sur l'icône près de l'horloge → <em>Quitter</em> (Cmd+Q sur Mac).</div>
     <div class="tip">Comptez <strong>2 à 10 minutes</strong> selon le réseau. Rien n'est demandé, sauf une éventuelle validation Windows si Node.js ou Python doivent être installés.</div>
     <div class="tip"><strong>Réseau d'entreprise</strong><br>Inspection HTTPS, proxy ou téléchargements coupés sont détectés : l'application change de méthode automatiquement.</div>
     <div class="tip"><strong>Sécurité</strong><br>L'application démarre le serveur et vérifie la connexion à Odoo <em>avant</em> d'écrire la configuration. Chaque fichier modifié est sauvegardé (<code>.bak-date</code>).</div>
@@ -88,13 +89,15 @@ function renderTargets() {
     else if (id === 'gemini-cli') badge = '<span class="badge warn">Sera installé</span>';
     else badge = '<span class="badge no">Non détecté</span>';
     // Claude Desktop absent : on n'écrit rien (sinon on créerait un fichier qu'aucun Claude ne lit)
-    const blocked = id === 'claude-desktop' && !det.installed && state.env.platform === 'win32';
+    // det.blocked : Claude n'a pas encore préparé son dossier de données, on ne le crée pas à sa place
+    const missing = id === 'claude-desktop' && !det.installed && state.env.platform === 'win32';
+    const blocked = missing || !!det.blocked;
     if (blocked) state.targets.delete(id);
     const card = document.createElement('div');
     card.className = 'card' + (state.targets.has(id) ? ' selected' : '') + (blocked ? ' disabled' : '');
     const existing = (det.servers || []).length
       ? `<div class="existing">Connexions existantes : ${det.servers.map(esc).join(', ')}</div>` : '';
-    const blockedMsg = blocked ? '<div class="existing warn">Installez Claude Desktop, lancez-le une fois, puis rouvrez cette application.</div>' : '';
+    const blockedMsg = blocked ? `<div class="existing warn">${esc(det.blocked || 'Installez Claude Desktop, lancez-le une fois, puis rouvrez cette application.')}</div>` : '';
     // Fichiers de config que Claude ne lit pas (ancienne installation Store / classique)
     const strays = (det.strays || []).filter((s) => s.servers.length);
     const lost = [...new Set(strays.flatMap((s) => s.servers))].filter((n) => !(det.servers || []).includes(n));
@@ -421,7 +424,7 @@ function diagnostic() {
     `Paramètres : ${JSON.stringify(p)}`,
     `Odoo détecté : ${state.analyzed ? `${state.analyzed.serie} ${state.analyzed.edition}` : 'non'}`,
     'Outils détectés : ' + Object.values(state.env.targets).map((t) => `${t.label}=${t.installed ? 'oui' : 'non'}${t.variant ? ` (${t.variant})` : ''}`).join(', '),
-    ...Object.values(state.env.targets).map((t) => `${t.label} : ${t.configPath}${(t.strays || []).length ? ` | fichiers ignorés : ${t.strays.map((s) => `${s.file} [${s.servers.join(', ')}]`).join(' ; ')}` : ''}`),
+    ...Object.values(state.env.targets).map((t) => `${t.label} : ${t.configPath}${t.blocked ? ` | bloqué : ${t.blocked}` : ''}${(t.strays || []).length ? ` | fichiers ignorés : ${t.strays.map((s) => `${s.file} [${s.servers.join(', ')}]`).join(' ; ')}` : ''}`),
     '--- Étapes ---',
     ...Object.entries(state.steps).map(([id, s]) => `${id}: ${s.status}${s.detail ? ' — ' + s.detail : ''}`),
     '--- Journal (fin) ---',
